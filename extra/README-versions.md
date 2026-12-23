@@ -1,5 +1,36 @@
 # Versions in GPU-Jupyter Images
 
+## cschranz/gpu-jupyter:v1.12_cuda-13.4_ubuntu-26.04 bash /get_versions.sh
+
+```
+VERSION="26.04.1 LTS (Resolute Raccoon)"
+nvcc: NVIDIA (R) Cuda compiler driver
+Copyright (c) 2005-2026 NVIDIA Corporation
+Built on Tue_Sep_01_08:45:21_PDT_2026
+Cuda compilation tools, release 13.4, V13.4.92
+Build cuda_13.4.r13.4/compiler.38855100_0
+Selected Jupyter core packages...
+IPython          : 9.19.1
+ipykernel        : 7.4.0
+ipywidgets       : 8.1.9
+jupyter_client   : 8.10.0
+jupyter_core     : 5.9.1
+jupyter_server   : 2.21.3
+jupyterlab       : 4.7.0
+nbclient         : 0.11.0
+nbconvert        : 7.18.0
+nbformat         : 5.11.1
+notebook         : 7.7.0
+qtconsole        : not installed
+traitlets        : 5.16.1
+Python 3.14.11
+R version 4.5.3 (2026-03-11) -- "Reassured Reassurer"
+julia version 1.13.5
+NumPy: 2.5.5
+PyTorch: 2.16.0+cu134 PyTorch's CUDA: 13.4
+TensorFlow: 2.22.1
+```
+
 ## cschranz/gpu-jupyter:v1.11_cuda-13.0_ubuntu-24.04 bash /get_versions.sh
 
 ```
