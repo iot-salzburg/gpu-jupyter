@@ -31,7 +31,7 @@ If applicable, add screenshots to help explain your problem.
 Provide details about the operating system you are using (e.g., Windows, macOS, Linux distribution).
 
 **NVIDIA GPU and CUDA version Details:**
-Provide details about the NVIDIA GPU, driver versions and CUDA version you are using (e.g., model, driver version `nvidia-smi` and `nvcc --version`).
+Provide details about the NVIDIA GPU, the driver version and the highest CUDA version that the driver supports (e.g., the output of `nvidia-smi` on the host).
 
 **GPU-Jupyter Version:**
 Specify the version of GPU-Jupyter you are using.

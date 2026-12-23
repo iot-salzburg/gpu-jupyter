@@ -16,13 +16,23 @@ Thank you for your interest in contributing to GPU-Jupyter, a project by [iot-sa
 
 3. **Commit Your Changes**: Make your changes in your branch and commit them with clear, descriptive commit messages.
 
-4. **Write or Update Tests**: If you add new features or fix bugs, write new tests or update existing ones to reflect your changes.
+4. **Write or Update Tests**: If you add new features or fix bugs, write new tests or update existing ones to reflect your changes (see [Testing Your Changes](#testing-your-changes)).
 
 5. **Follow Code Standards**: Ensure your code adheres to the coding standards used in GPU-Jupyter (e.g., PEP 8 for Python, adapt no files in `.build`).
 
 6. **Document Your Changes**: Update the README or documentation if necessary, especially if you're adding new features or changing how the project is used.
 
 7. **Submit a Pull Request**: Once your changes are ready, submit a pull request to the main GPU-Jupyter repository.
+
+## Testing Your Changes
+
+The tests are bash scripts in `tests/` and run on Linux or WSL2 with Docker:
+
+- `tests/static_checks.sh`: fast checks of the scripts, the version pins and the generated Dockerfile.
+- `tests/test_generate.sh`: tests the options of `generate-Dockerfile.sh`.
+- `tests/test_image.sh <image> <full|python-only|slim>`: starts a built image and tests Jupyter, the GPU libraries, the versions reported by `extra/Getting_Started/get_versions.sh` and the example notebooks. Use `--no-gpu` on a machine without an NVIDIA GPU.
+
+The CI workflow runs these tests (without GPU) for every pull request.
 
 ## Reporting Issues
 

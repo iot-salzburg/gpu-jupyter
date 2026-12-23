@@ -1,0 +1,2 @@
+# Extended regular expressions (one per line) for `pip check` lines that tests/test_image.sh tolerates.
+# Every entry must explain why it is acceptable. Keep this list empty if possible.

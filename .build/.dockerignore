@@ -1,0 +1,3 @@
+# The build context is .build/: the generator copies the needed files out of the
+# docker-stacks submodule, so the submodule itself (incl. its .git) is not sent to the daemon.
+docker-stacks/

@@ -6,6 +6,7 @@
 
 #### GPU-Jupyter: Your GPU-accelerated JupyterLab with PyTorch, TensorFlow, and a rich data science toolstack for your reproducible deep learning experiments.
 
+[![DOI](https://img.shields.io/badge/DOI-10.1007%2F978--3--032--13233--8__14-blue)](https://doi.org/10.1007/978-3-032-13233-8_14)
 ![Github Workflow](https://github.com/iot-salzburg/gpu-jupyter/actions/workflows/default.yml/badge.svg)
 [![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://github.com/iot-salzburg/gpu-jupyter/graphs/commit-activity)
 [![GitHub pull-requests closed](https://badgen.net/github/closed-prs/iot-salzburg/gpu-jupyter)](https://github.com/iot-salzburg/gpu-jupyter/pulls?q=is%3Aclosed)
@@ -20,7 +21,7 @@
 
 ```bash
 mkdir -p data
-docker run --gpus all -it -p 8848:8888 -v "$(pwd)/data:/home/jovyan/work" --user root cschranz/gpu-jupyter:v1.11_cuda-13.0_ubuntu-24.04_python-only
+docker run --gpus all -it -p 8848:8888 -v "$(pwd)/data:/home/jovyan/work" --user root cschranz/gpu-jupyter:v1.12_cuda-13.4_ubuntu-26.04_python-only
 ```
 Open [http://localhost:8848](http://localhost:8848) using the token printed in the terminal. See [Quickstart](#quickstart) below for requirements and all configuration options.
 
@@ -60,28 +61,27 @@ Please find an example of how to **use GPU-Jupyter to make your deep learning re
 
 1. **Requirements:**
 
-   - **NVIDIA GPU with drivers**
-   - **CUDA**
+   - **NVIDIA GPU with drivers** that support the CUDA version of the image (a CUDA toolkit on the host is not needed)
    - **Docker**
    - **NVIDIA Container Toolkit**
 
     You can confirm that all requirements are matched if the Docker command below returns a result similar to this one:
 
     ```bash
-    docker run --rm --gpus all nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 nvidia-smi
+    docker run --rm --gpus all nvidia/cuda:13.4.3-cudnn-runtime-ubuntu26.04 nvidia-smi
     ```
     ```bash
     ...
-    Thu Jul 23 17:02:12 2026       
+    Tue Dec 22 17:50:46 2026       
     +-----------------------------------------------------------------------------------------+
-    | NVIDIA-SMI 580.173.02             Driver Version: 580.173.02     CUDA Version: 13.0     |
+    | NVIDIA-SMI 620.85.01              KMD Version: 621.47        CUDA UMD Version: 13.5     |
     +-----------------------------------------+------------------------+----------------------+
     | GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
     | Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
     |                                         |                        |               MIG M. |
     |=========================================+========================+======================|
-    |   0  NVIDIA RTX PRO 4000 Blac...    On  |   00000000:A2:00.0 Off |                  Off |
-    | 30%   32C    P8              5W /  145W |      18MiB /  24467MiB |      0%      Default |
+    |   0  NVIDIA GeForce RTX 5070 Ti     On  |   00000000:01:00.0  On |                  N/A |
+    |  0%   29C    P5             31W /  300W |     602MiB /  16303MiB |     18%      Default |
     |                                         |                        |                  N/A |
     +-----------------------------------------+------------------------+----------------------+
 
@@ -90,27 +90,28 @@ Please find an example of how to **use GPU-Jupyter to make your deep learning re
     |  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
     |        ID   ID                                                               Usage      |
     |=========================================================================================|
-    |  No running processes found                                                             |
+    |    0   N/A  N/A              56      G   /Xwayland                             N/A      |
     +-----------------------------------------------------------------------------------------+
     ```
+    The field `CUDA UMD Version` (`CUDA Version` with older drivers) shows the highest CUDA version that the driver supports.
 
    If your computer doesn't have an NVIDIA GPU, you can get a cloud solution, e.g., using [Saturn Cloud](https://saturncloud.io/?utm_source=Github+&utm_Github=TDS&utm_campaign=ChristophSchranz&utm_term=GPUJupyter).
-   **To install the NVIDIA drivers, CUDA, Docker, and the NVIDIA Container Toolkit, follow the [installation script](https://github.com/iot-salzburg/gpu-jupyter/blob/master/extra/README-installations.md) or the guide in this [Medium article: Set up Your own GPU-based Jupyter easily using Docker](https://medium.com/@christoph.schranz/set-up-your-own-gpu-based-jupyterlab-e0d45fcacf43)**.
+   **To install the NVIDIA drivers, Docker, and the NVIDIA Container Toolkit, follow the [installation guide](https://github.com/iot-salzburg/gpu-jupyter/blob/master/extra/README-installations.md) or the guide in this [Medium article: Set up Your own GPU-based Jupyter easily using Docker](https://medium.com/@christoph.schranz/set-up-your-own-gpu-based-jupyterlab-e0d45fcacf43)**.
 
 
 
-3. **Pull and run the GPU-Jupyter image:**
+2. **Pull and run the GPU-Jupyter image:**
 
    This may take some time as the whole environment for data science will be downloaded:
 
 
    ```bash
    cd your-working-directory
-   ll data  # this path will be mounted by default
-   docker run --gpus all -it -p 8848:8888 -v "$(pwd)/data:/home/jovyan/work" -e GRANT_SUDO=yes -e JUPYTER_ENABLE_LAB=yes --user root cschranz/gpu-jupyter:v1.11_cuda-13.0_ubuntu-24.04_python-only
+   mkdir -p data  # this directory is mounted into the container
+   docker run --gpus all -it -p 8848:8888 -v "$(pwd)/data:/home/jovyan/work" -e GRANT_SUDO=yes -e JUPYTER_ENABLE_LAB=yes --user root cschranz/gpu-jupyter:v1.12_cuda-13.4_ubuntu-26.04_python-only
    ```
    ---
-   This starts a Docker container of **GPU-Jupyter** with the version `v1.11_cuda-13.0_ubuntu-24.04_python-only` locally at [http://localhost:8848](http://localhost:8848) on port `8848`.
+   This starts a Docker container of **GPU-Jupyter** with the version `v1.12_cuda-13.4_ubuntu-26.04_python-only` locally at [http://localhost:8848](http://localhost:8848) on port `8848`.
    Log in with the token that is displayed in the output (here `5b96bb15be315ccb24643ea368a52cc0ba13657fbc29e409`):
    ```bash
    docker exec -it [container-ID/name] jupyter server list
@@ -143,9 +144,10 @@ Customize the container using the following Docker parameters:
 - **`-e GRANT_SUDO=yes`**: Grants the Jupyter user (`jovyan`) sudo privileges inside the container, allowing administrative commands if needed.
 - **`-e JUPYTER_ENABLE_LAB=yes`**: Ensures JupyterLab (instead of the classic Jupyter Notebook interface) is enabled when the container starts.
 - **`-e NB_UID=$(id -u) -e NB_GID=$(id -g)`**: Sets the **user ID (UID) and group ID (GID)** inside the container to match the host system’s user, preventing permission issues when accessing mounted files.
+- **`-e JUPYTER_TOKEN=...`** (optional): Sets a static login token instead of a new random one at each start, see [Set a Static Token](#set-a-static-token).
 - **`--user root`**: This is the default configuration for running Jupyter within containers, allowing unrestricted access to system configurations and software installations in the isolated environment.
-- **`--restart: unless-stopped`**: Restart policy of the container, e.g., at host restart.
-- **`cschranz/gpu-jupyter:v1.11_cuda-13.0_ubuntu-24.04`**: Specifies the version of GPU-Jupyter, see the following section for available GPU-Jupyter images. It is strongly recommended to tag the version for the reproducibility of your experiments.
+- **`--restart unless-stopped`**: Restart policy of the container, e.g., at host restart.
+- **`cschranz/gpu-jupyter:v1.12_cuda-13.4_ubuntu-26.04`**: Specifies the version of GPU-Jupyter, see the following section for available GPU-Jupyter images. It is strongly recommended to tag the version for the reproducibility of your experiments.
 
     <details>
     <summary><font color=blue>The most important Docker commands</font></summary>
@@ -167,17 +169,20 @@ Customize the container using the following Docker parameters:
 
 All pre-built images are available on [Dockerhub](https://hub.docker.com/r/cschranz/gpu-jupyter). Here are the latest:
 
+ - `v1.12_cuda-13.4_ubuntu-26.04` (full image, see package [README-versions](https://github.com/iot-salzburg/gpu-jupyter/blob/master/extra/README-versions.md))
+ - `v1.12_cuda-13.4_ubuntu-26.04_python-only` (only with a python interpreter and without Julia and R)
+ - `v1.12_cuda-13.4_ubuntu-26.04_slim` (only with a python interpreter and without additional packages)
  - `v1.11_cuda-13.0_ubuntu-24.04` (full image, see package [README-versions](https://github.com/iot-salzburg/gpu-jupyter/blob/master/extra/README-versions.md))
  - `v1.11_cuda-13.0_ubuntu-24.04_python-only` (only with a python interpreter and without Julia and R)
  - `v1.11_cuda-13.0_ubuntu-24.04_slim` (only with a python interpreter and without additional packages)
- - `v1.10_cuda-12.9_ubuntu-24.04` (full image, see package [README-versions](https://github.com/iot-salzburg/gpu-jupyter/blob/master/extra/README-versions.md))
- - `v1.10_cuda-12.9_ubuntu-24.04_python-only` (only with a python interpreter and without Julia and R)
- - `v1.10_cuda-12.9_ubuntu-24.04_slim` (only with a python interpreter and without additional packages)
 
 
 <details>
 <summary><font color=blue> Older images</font></summary>
 
+ - `v1.10_cuda-12.9_ubuntu-24.04` (full image, see package [README-versions](https://github.com/iot-salzburg/gpu-jupyter/blob/master/extra/README-versions.md))
+ - `v1.10_cuda-12.9_ubuntu-24.04_python-only` (only with a python interpreter and without Julia and R)
+ - `v1.10_cuda-12.9_ubuntu-24.04_slim` (only with a python interpreter and without additional packages)
  - `v1.9_cuda-12.6_ubuntu-24.04` (full image, see package [README-versions](https://github.com/iot-salzburg/gpu-jupyter/blob/master/extra/README-versions.md))
  - `v1.9_cuda-12.6_ubuntu-24.04_python-only` (only with a python interpreter and without Julia and R)
  - `v1.9_cuda-12.6_ubuntu-24.04_slim` (only with a python interpreter and without additional packages)
@@ -219,71 +224,83 @@ All pre-built images are available on [Dockerhub](https://hub.docker.com/r/cschr
 - `v1.4_cuda-10.1_ubuntu-18.04_slim` (only with a python interpreter and without additional packages)
 </details>
 
-The version number, e.g. `v1.11`, declares the version of the generator setup and is directly linked to a commit hash of the [Jupyter Docker Stacks](https://github.com/jupyter/docker-stacks).
+The version number, e.g. `v1.12`, declares the version of the generator setup and is directly linked to a commit hash of the [Jupyter Docker Stacks](https://github.com/jupyter/docker-stacks).
 See the installed package versions, including (Python, Julia, R, PyTorch, and TensorFlow) under [README-versions](https://github.com/iot-salzburg/gpu-jupyter/blob/master/extra/README-versions.md).
-The Cuda version, e.g. `cuda-13.0`, must be supported by the installed NVIDIA driver version on the host. Note that the images built for Ubuntu 20.04 LTS or Ubuntu 22.04 LTS also work on Ubuntu 24.04 LTS.
+The Cuda version, e.g. `cuda-13.4`, must be supported by the installed NVIDIA driver version on the host (`nvidia-smi` shows the highest supported CUDA version). The Ubuntu version in the tag is the operating system inside the container, the host can run another Linux distribution or Windows with WSL2.
 In case you are using another version or the GPU libraries don't work on your hardware, please try to build the image on your own as described in [Build Your Image](#build-your-image).
 
 
 
 ### Set a Static Token
 
-Jupyter by default regenerates a new token on each new start.
-GPU-Jupyter provides the environment variable `JUPYTER_TOKEN` to set a customized static token.
-This option is practicable if the host machine is periodically restarted.
-Here, a UUID is used as a token, however, every other token is also possible:
+By default, Jupyter generates a new random token at each start.
+The container's log output and `jupyter server list` show it:
+
+```bash
+docker logs gpu-jupyter_1 2>&1 | grep token=
+docker exec -it gpu-jupyter_1 jupyter server list
+```
+
+To keep the same token across restarts, for example if the host is restarted periodically,
+set the environment variable `JUPYTER_TOKEN` when you start the container.
+Jupyter Server reads it at startup, so the token is not stored in the image.
+Here, a UUID is used as a token, but any string works:
 
 ```bash
 export JUPYTER_TOKEN=$(uuidgen)
 echo $JUPYTER_TOKEN
+docker run --gpus all -d -it -p 8848:8888 -v "$(pwd)/data:/home/jovyan/work" -e GRANT_SUDO=yes -e JUPYTER_ENABLE_LAB=yes -e NB_UID="$(id -u)" -e NB_GID="$(id -g)" -e JUPYTER_TOKEN=${JUPYTER_TOKEN} --user root --restart unless-stopped --name gpu-jupyter_1 cschranz/gpu-jupyter:v1.12_cuda-13.4_ubuntu-26.04_python-only
 ```
 
-In Docker add the environment variable `-e JUPYTER_TOKEN=${JUPYTER_TOKEN}`:
+Then log in at [http://localhost:8848](http://localhost:8848) with this token.
+Jupyter doesn't print a token that you set yourself in the log, it shows `token=...` instead.
 
-```bash
-docker run --gpus all -d -it -p 8848:8888 -v $(pwd)/data:/home/jovyan/work -e GRANT_SUDO=yes -e JUPYTER_ENABLE_LAB=yes -e NB_UID="$(id -u)" -e NB_GID="$(id -g)" -e JUPYTER_TOKEN=${JUPYTER_TOKEN} --user root --restart always --name gpu-jupyter_1 gpu-jupyter
-```
-
-Any token can be requested by calling `jupyter server list` within the container:
-```bash
-docker exec -it gpu-jupyter_1 jupyter server list
-```
+You can also keep the token in a file `token.env`, the same file that [Docker Compose](#deploy-with-docker-compose) uses.
+Create it with `echo "JUPYTER_TOKEN=$(uuidgen)" > token.env` and replace `-e JUPYTER_TOKEN=${JUPYTER_TOKEN}` in the command above with `--env-file token.env`.
 
 
 ### Deploy with Docker Compose
 
 **Docker Compose features a convenient way for container management** through the text-based specification of Docker parameters and advanced resource constraints.
-To run **GPU-Jupyter** in `docker-compose`, you can use the `docker-compose.yml` as a basis for your setup.
-
+To run **GPU-Jupyter** with Docker Compose, you can use the `docker-compose.yml` as a basis for your setup.
+It builds the image from `.build/` (see [Build Your Image](#build-your-image)). To use a pre-built image instead,
+replace `build: .build` with e.g. `image: cschranz/gpu-jupyter:v1.12_cuda-13.4_ubuntu-26.04_python-only`.
 
 ```bash
-docker-compose up -d  # run in detached mode
-docker-compose ps  # check status
-docker-compose logs -f  # view the logs
-docker-compose down  # stop the container
+docker compose up -d  # run in detached mode
+docker compose ps  # check status
+docker compose logs -f  # view the logs
+docker compose down  # stop the container
 ```
 
-It is recommended to use the option `env_file` in docker-compose to load the `JUPYTER_TOKEN` set in a separate `.env`-file:
+The `docker-compose.yml` reads `JUPYTER_TOKEN` from an optional file `token.env` in the same directory, so that the token is not stored in the compose file.
+`token.env` is listed in `.gitignore`, so it is not committed by accident.
+Without the file, Jupyter generates a new random token at each start, which `docker compose logs` shows.
 
-In `token.env`:
-```env
-JUPYTER_TOKEN=b5cd1234-3921-4424-90b5-47a1566d299a
+```bash
+echo "JUPYTER_TOKEN=$(uuidgen)" > token.env
+cat token.env  # e.g. JUPYTER_TOKEN=b5cd1234-3921-4424-90b5-47a1566d299a
+docker compose up -d
 ```
 
-In `docker-compose.yml`:
+After you change `token.env`, run `docker compose up -d` again: it recreates the container with the new token.
+`docker compose restart` keeps the old token.
+
+The relevant part of `docker-compose.yml`:
 ```yaml
     env_file:
-      - token.env
+      - path: token.env
+        required: false
 ```
 
 
 ### Adaptions for using Tensorboard
 
 Both TensorFlow and PyTorch support [tensorboard](https://www.tensorflow.org/tensorboard/get_started).
-This package is already installed in the GPU-packages and can be used with these settings:
+This package is already installed in the GPU-packages (since TensorFlow 2.22, it is no longer a dependency of TensorFlow and is installed separately in `custom/gpulibs.Dockerfile`) and can be used with these settings:
 
-1. Forward the port in the docker command using `-p 6006:6006` to access in the browser on [localhost:6006](http://localhost:6006) (only for usage outside of Juypterlab).
-2. Starting tensorboad with port binding within a container or Jupyterlab UI. Make sure the parameter `--bind_all` is set.
+1. Forward the port in the docker command using `-p 6006:6006` to access in the browser on [localhost:6006](http://localhost:6006) (only for usage outside of JupyterLab).
+2. Starting tensorboard with port binding within a container or Jupyterlab UI. Make sure the parameter `--bind_all` is set.
 
     ```bash
     docker exec -it [container-name/ID] bash
@@ -317,7 +334,7 @@ Build additional layers on top of GPU-Jupyter by creating a new `Dockerfile` for
 
 ```Dockerfile
 # This Dockerfile builds the image of the deep learning experiment
-FROM cschranz/gpu-jupyter:v1.11_cuda-13.0_ubuntu-24.04
+FROM cschranz/gpu-jupyter:v1.12_cuda-13.4_ubuntu-26.04
 LABEL authors="Your Name <e-mail@example.com>"
 
 # #############################################################
@@ -360,13 +377,13 @@ docker run --gpus all --rm -it -p 8849:8888 your-dockerhub-username/image-name:t
 If you have a specific GPU architecture the recommended option is to build your own Docker image by adapting the  partial Dockerfiles in `custom/` and generating and building a new Dockerfile. To use a custom base image, modify `custom/header.Dockerfile`. To install specific GPU-related libraries, modify `custom/gpulibs.Dockerfile`, and to add specific libraries, append them to `custom/usefulpackages.Dockerfile`.
 **Keep in mind that every time a Dockerfile is generated, the file `.build/Dockerfile` is overwritten, so it's best to append custom installations in `custom/usefulpackages.Dockerfile` or `generate-Dockerfile.sh`.**
 
-After making the necessary modifications, regenerate the `Dockerfile` in `/.build`. Once you have confirmed that your GPU is accessible within Docker containers by running `docker run --rm --gpus all nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 nvidia-smi` and seeing the GPU statistics, you can generate, build, and run the Docker image.
+After making the necessary modifications, regenerate the `Dockerfile` in `/.build`. Once you have confirmed that your GPU is accessible within Docker containers by running `docker run --rm --gpus all nvidia/cuda:13.4.3-cudnn-runtime-ubuntu26.04 nvidia-smi` and seeing the GPU statistics, you can generate, build, and run the Docker image.
 
 ```bash
 git clone https://github.com/iot-salzburg/gpu-jupyter.git
 cd gpu-jupyter
 git branch  # Check for existing branches
-git checkout v1.11_cuda-13.0_ubuntu-24.04  # select or create a new version
+git checkout v1.12_cuda-13.4_ubuntu-26.04  # select or create a new version
 # generate the Dockerfile with Python and without Julia and R (see options: --help)
 ./generate-Dockerfile.sh --python-only
 docker build -t gpu-jupyter .build/ --progress=plain  # will take a while
@@ -390,9 +407,6 @@ The script has the following parameters:
 
 * `-h|--help`: Show a help message.
 
-* `-p|--pw|--password`: Set the password for *GPU-Jupyter* by updating
- the salted hashed token in `custom/jupyter_notebook_config.json`.
-
 * `-c|--commit`: specify a commit or `"latest"` for the `Jupyter's Docker Stacks`,
 the default commit is a working one.
 
@@ -409,18 +423,21 @@ is not installed on top of the `scipy-notebook`, but the packages within `custom
 * `--no-useful-packages`: On top of the `datascience-notebook` (Julia and R),
 the essential `gpulibs` are installed, but not the packages within `custom/usefulpackages.Dockerfile`.
 
-Note that only one of the parameters `--slim`, `--python-only`, and `--no-useful-packages` can be used at the same time:
+Note that only one of the parameters `--slim`, `--python-only`, and `--no-useful-packages` can be used at the same time.
+
+The password option `-p|--pw|--password` was removed in v1.12.
+To log in with the same credentials at each start, set a static token instead, see [Set a Static Token](#set-a-static-token).
 
 
 ### Set NVIDIA CUDA Base Image
 
 The GPU libraries such as PyTorch and Tensorflow in `custom/gpulibs.Dockerfile` must support the CUDA version and NVIDIA drivers on the host machine. Check out the compatibility lists for [PyTorch](https://pytorch.org/get-started/locally/) and [Tensorflow](https://www.tensorflow.org/install/source#gpu) or search online for the explicit versions.
 
-The host's CUDA version must be equal to or higher than that used by the container (set within `custom/header.Dockerfile`).
-Check the host's version with `nvcc --version` and the version compatibilities
+The CUDA version that the host's NVIDIA driver supports must be equal to or higher than that used by the container (set within `custom/header.Dockerfile`).
+Check it in the field `CUDA UMD Version` (`CUDA Version` with older drivers) of `nvidia-smi` (`nvcc --version` only shows the version of a CUDA toolkit installed on the host, which is not needed to run the containers) and the version compatibilities
 for CUDA-dependent packages as [Pytorch](https://pytorch.org/get-started/locally/)
  respectively [Tensorflow](https://www.tensorflow.org/install/gpu) previously.
-Then modify, if supported, the CUDA-version in the the line `FROM nvidia/cuda:X.Y.Z-cudnn-runtime-ubuntu24.04`
+Then modify, if supported, the CUDA-version in the line `FROM nvidia/cuda:X.Y.Z-cudnn-runtime-ubuntuYY.MM`
 in `custom/header.Dockerfile`  (find available tags [here](https://hub.docker.com/r/nvidia/cuda/tags)).
 
 
@@ -450,6 +467,12 @@ A new build can last some time and may consume a lot of data traffic. Note, that
 
 - **No GPU found / CUDA error on Maxwell, Pascal, or Volta GPUs (e.g. GTX 10-series, Tesla P100/V100).**
     CUDA 13.0 dropped support for pre-Turing architectures. Use `v1.10_cuda-12.9_ubuntu-24.04` or earlier on these GPUs instead.
+
+- **`nvidia-container-cli: requirement error: unsatisfied condition: cuda>=13.4`.**
+    The NVIDIA driver on the host is too old for the CUDA version of the image. NVIDIA lists the driver branch of each CUDA version
+    in the [CUDA Toolkit release notes](https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html): GeForce GPUs need a driver of branch R615 or newer
+    for `cuda-13.4` images (data center and professional GPUs may also start them on older long-term support branches).
+    Update the driver (see the [installation guide](https://github.com/iot-salzburg/gpu-jupyter/blob/master/extra/README-installations.md)) or use an image with an older CUDA version.
 
 - **Can't save a file within the GPU-Jupyter Container.**
     This issue originates from non-privileged file ownership of a mounted volume.
@@ -509,7 +532,7 @@ A new build can last some time and may consume a lot of data traffic. Note, that
     error: pathspec 'master' did not match any file(s) known to git.
     ```
     &rarr; The default branch of [Jupyter's Docker Stacks](https://github.com/jupyter/docker-stacks) were
-    renamed from `master` to `main`. Delete the subdirectory `.build/docker-stacks` and regenerate the the Dockerfile.
+    renamed from `master` to `main`. Delete the subdirectory `.build/docker-stacks` and regenerate the Dockerfile.
     General information on submodules can be found in
     [this tutorial](https://www.vogella.com/tutorials/GitSubmodules/article.html).
 
@@ -528,20 +551,26 @@ Please help us to improve this project by:
 
 ## Cite This Work
 
-Please cite the GPU-Jupyter framework in your publication when you are using GPU-Jupyter for your academic work:
+If you use GPU-Jupyter in your research, please cite our paper and name the image tag you used,
+for example `cschranz/gpu-jupyter:v1.12_cuda-13.4_ubuntu-26.04`:
 
-```
-Schranz, C., Pilosov, M., & Beeking, M. (2025). GPU-Jupyter: A Framework for Reproducible Deep Learning Research. In Interdisciplinary Data Science Conference. 10.13140/RG.2.2.15549.99040
-```
+> Schranz, C., Pilosov, M., & Beeking, M. (2026). GPU-Jupyter: A Framework for Reproducible Deep Learning Research.
+> In *Data Science – Analytics and Applications* (pp. 137–146). International Data Science Conference (iDSC 2025).
+> Springer, Cham. https://doi.org/10.1007/978-3-032-13233-8_14
 
-```apa-style
-@inproceedings{GPU-Jupyter2025,
-  author = {Schranz, C. and Pilosov, M. and Beeking, M.},
-  title = {GPU-Jupyter: A Framework for Reproducible    Deep Learning Research},
-  booktitle = {Interdisciplinary Data Science Conference},
-  year = {2025},
-  publisher = {ResearchGate},
-  doi = {10.13140/RG.2.2.15549.99040},
-  url = {https://www.researchgate.net/publication/393662057}
+```bibtex
+@inproceedings{Schranz2026GPUJupyter,
+  author    = {Schranz, Christoph and Pilosov, Michael and Beeking, Moritz},
+  title     = {{GPU-Jupyter}: A Framework for Reproducible Deep Learning Research},
+  booktitle = {Data Science -- Analytics and Applications},
+  note      = {International Data Science Conference (iDSC 2025)},
+  publisher = {Springer Nature Switzerland},
+  address   = {Cham},
+  year      = {2026},
+  month     = nov,
+  pages     = {137--146},
+  doi       = {10.1007/978-3-032-13233-8_14}
 }
 ```
+
+An earlier version is freely available on [ResearchGate](https://www.researchgate.net/publication/393662057).
