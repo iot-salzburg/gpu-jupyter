@@ -1,9 +1,8 @@
-# This is a basic workflow to help you get started with Actions
+# Static checks, generator tests, build of the python-only image and the GPU-less image tests.
+# GitHub runners have no GPU: GPU access is tested locally with ./build_push_all.sh before images are pushed.
 
 name: Docker Build (default)
 
-# Controls when the action will run. Triggers the workflow on push or pull request
-# events but only for the master branch
 on:
   push:
     branches: [ master ]
@@ -14,7 +13,6 @@ on:
 permissions:
   contents: read
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
   docker-default:
     runs-on: ubuntu-latest
@@ -22,19 +20,19 @@ jobs:
     steps:
     - uses: actions/checkout@v7
 
-    - name: Generate Dockerfile
-      run: ./generate-Dockerfile.sh --python-only
+    - name: Static checks
+      run: tests/static_checks.sh
+
+    - name: Generator tests (leaves the python-only Dockerfile)
+      run: tests/test_generate.sh
+
+    - name: Free disk space for the image build
+      run: |
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+        df -h /
 
     - name: Build Image
       run: docker build -t gpu-jupyter .build/ --progress=plain  # will take a while
 
-    - name: Quickstart Entrypoint Script
-      run: docker run --detach -p 8848:8888 -v "$(pwd)/data:/home/jovyan/work" -e GRANT_SUDO=yes -e JUPYTER_ENABLE_LAB=yes -e NB_UID="$(id -u)" -e NB_GID="$(id -g)" --user root --name gpu-jupyter_1 gpu-jupyter
-
-    - name: Test Jupyter and remove container
-      run: |
-        timeout 120 bash -c \
-          'until curl --fail --silent http://localhost:8848/api >/dev/null; do sleep 2; done'
-
-        docker logs gpu-jupyter_1
-        docker rm -f gpu-jupyter_1
+    - name: Test Image (without GPU)
+      run: tests/test_image.sh gpu-jupyter python-only --no-gpu --report-dir "$RUNNER_TEMP/reports"

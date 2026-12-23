@@ -1,0 +1,7 @@
+# Bash scripts and Dockerfiles break with Windows line endings (CRLF), keep them LF on every platform.
+*.sh text eol=lf
+*.py text eol=lf
+*.Dockerfile text eol=lf
+Dockerfile text eol=lf
+.build/** text eol=lf
+*.png binary

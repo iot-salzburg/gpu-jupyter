@@ -74,6 +74,11 @@ if [ "$(id -u)" == 0 ]; then
         # Ensure the desired group's existence
         if [ "${NB_GID}" != "$(id -g "${NB_USER}")" ]; then
             groupadd --force --gid "${NB_GID}" --non-unique "${NB_GROUP:-${NB_USER}}"
+            # `groupadd --force` silently does nothing if a group with this name already exists,
+            # so make sure a group with the desired id exists before using it
+            if ! getent group "${NB_GID}" >/dev/null; then
+                _log_fatal "Can't create the group '${NB_GROUP:-${NB_USER}}' with GID ${NB_GID}: a group with this name already exists with GID $(getent group "${NB_GROUP:-${NB_USER}}" | cut -d: -f3). Set NB_GROUP to an unused group name."
+            fi
         fi
         # Recreate the desired user as we want it
         userdel "${NB_USER}"
@@ -82,7 +87,7 @@ if [ "$(id -u)" == 0 ]; then
     # Update the home directory if the desired user (NB_USER) is root and the
     # desired user id (NB_UID) is 0 and the desired group id (NB_GID) is 0.
     if [ "${NB_USER}" = "root" ] && [ "${NB_UID}" = "$(id -u "${NB_USER}")" ] && [ "${NB_GID}" = "$(id -g "${NB_USER}")" ]; then
-        sed -i "s|/root|/home/root|g" /etc/passwd
+        sed -i "s|:/root:|:/home/root:|" /etc/passwd
         # Do not preserve ownership in rootless mode
         CP_OPTS="-a --no-preserve=ownership"
     fi
@@ -136,7 +141,7 @@ if [ "$(id -u)" == 0 ]; then
     # Optionally grant passwordless sudo rights for the desired user
     if [[ "${GRANT_SUDO}" == "1" || "${GRANT_SUDO}" == "yes" ]]; then
         _log_info "Granting ${NB_USER} passwordless sudo rights!"
-        echo "${NB_USER} ALL=(ALL) NOPASSWD:ALL" >>/etc/sudoers.d/added-by-start-script
+        echo "${NB_USER} ALL=(ALL) NOPASSWD:ALL" >/etc/sudoers.d/added-by-start-script
     fi
 
     # NOTE: This hook is run as the root user!

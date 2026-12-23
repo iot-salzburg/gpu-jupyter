@@ -112,9 +112,10 @@ venv.bak/
 *.tar
 *.tar.gz
 
-# Added config to hide hash of changed password
-src/jupyter_notebook_config.json
 .idea
+
+# JUPYTER_TOKEN for docker compose, see README
+token.env
 
 /Deployment-notes.md
 /build_push_full.sh
@@ -125,6 +126,8 @@ extra/Getting_Started/tensorflow/
 extra/Getting_Started/clang*
 *copy.sh
 *.save.*
-test_generate-Dockerfile.sh
 extra/crossval_generic.ipynb
 build_*.log
+
+# build/test state, logs and reports of build_push_all.sh and tests/
+.release/

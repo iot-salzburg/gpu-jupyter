@@ -5,9 +5,13 @@
 # More information can be found in the README under configuration.
 
 
+# Helper build stages referenced by jupyter/docker-stacks-foundation (e.g. RUN --mount=...,from=micromamba)
+FROM mambaorg/micromamba:2.10.0@sha256:e1476182cd40eb1f7c0cfae4adec9bfd78f3d7f05c61368306abfdc8939c1198 AS micromamba
+
 # Use NVIDIA CUDA as base image and run the same installation as in the other packages.
-# The version of cuda must match those of the packages installed in src/Dockerfile.gpulibs
-FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04
+# The CUDA version must match the packages installed in custom/gpulibs.Dockerfile
+# (PyTorch wheel index cuXYZ and the cuda-nvcc pins).
+FROM nvidia/cuda:13.4.3-cudnn-runtime-ubuntu26.04
 LABEL authors="Christoph Schranz <christoph.schranz@salzburgresearch.at>"
 
 # This is a concatenated Dockerfile, the maintainers of subsequent sections may vary.
@@ -15,18 +19,12 @@ RUN chmod 1777 /tmp && chmod 1777 /var/tmp
 
 # install apt-utils in header to fix warnings in docker-stacks
 RUN apt-get update && \
-    apt-get -y install apt-utils
+    apt-get -y install apt-utils && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
 
 ############################################################################
 #################### Dependency: jupyter/docker-stacks-foundation ##########
 ############################################################################
-
-# Copyright (c) Jupyter Development Team.
-# Distributed under the terms of the Modified BSD License.
-
-# Ubuntu 24.04 (noble)
-# https://hub.docker.com/_/ubuntu/tags?page=1&name=noble
-ARG ROOT_IMAGE=ubuntu:24.04@sha256:c4a8d5503dfb2a3eb8ab5f807da5bc69a85730fb49b5cfca2330194ebcc41c7b
 
 
 LABEL maintainer="Jupyter Project <jupyter@googlegroups.com>"
@@ -48,8 +46,6 @@ RUN apt-get update --yes && \
     #   as the Ubuntu base image is rebuilt too seldom sometimes (less than once a month)
     apt-get upgrade --yes && \
     apt-get install --yes --no-install-recommends \
-    # - bzip2 is necessary to extract the micromamba executable.
-    bzip2 \
     ca-certificates \
     locales \
     # - `netbase` provides /etc/{protocols,rpc,services}, part of POSIX
@@ -63,6 +59,10 @@ RUN apt-get update --yes && \
     tini \
     wget && \
     apt-get clean && rm -rf /var/lib/apt/lists/* && \
+    # - The Ubuntu 26.04 image ships Canonical's Pebble service manager as a bare
+    #   /usr/bin/pebble, owned by no package, so `apt-get upgrade` cannot patch it.
+    #   The images start with tini and never run it, so remove it
+    rm -rf /usr/bin/pebble /var/lib/pebble && \
     echo "en_US.UTF-8 UTF-8" > /etc/locale.gen && \
     echo "C.UTF-8 UTF-8" >> /etc/locale.gen && \
     locale-gen
@@ -91,9 +91,8 @@ RUN sed -i 's/^#force_color_prompt=yes/force_color_prompt=yes/' /etc/skel/.bashr
     echo 'eval "$(conda shell.bash hook)"' >> /etc/skel/.bashrc
 
 # Delete existing user with UID="${NB_UID}" if it exists
-# hadolint ignore=SC2046
-RUN if grep -q "${NB_UID}" /etc/passwd; then \
-        userdel --remove $(id -un "${NB_UID}"); \
+RUN if id -un "${NB_UID}" >/dev/null 2>&1; then \
+        userdel --remove "$(id -un "${NB_UID}")"; \
     fi
 
 # Create "${NB_USER}" user (`jovyan` by default) with UID="${NB_UID}" (`1000` by default) and in the 'users' group
@@ -108,49 +107,49 @@ RUN echo "auth requisite pam_deny.so" >> /etc/pam.d/su && \
     fix-permissions "${CONDA_DIR}" && \
     fix-permissions "/home/${NB_USER}"
 
-# macOS Rosetta virtualization creates junk directory which gets owned by root further up.
-# It'll get re-created, but as USER runner after the next directive so hopefully should not cause permission issues.
-#
-# More info: https://github.com/jupyter/docker-stacks/issues/2296
-RUN rm -rf "/home/${NB_USER}/.cache/"
+# Pre-create the cache dir owned by the user, macOS Rosetta junk can then only appear inside it
+RUN rm -rf "/home/${NB_USER}/.cache/" && \
+    mkdir -p "/home/${NB_USER}/.cache" && \
+    chown "${NB_USER}:${NB_GID}" "/home/${NB_USER}/.cache"
+
+RUN rm -rf "/home/${NB_USER}/.cache/rosetta"
 
 USER ${NB_UID}
 
 # Pin the Python version here, or set it to "default"
-ARG PYTHON_VERSION=3.13
+ARG PYTHON_VERSION=3.14
 
 # Setup work directory for backward-compatibility
 RUN mkdir "/home/${NB_USER}/work" && \
     fix-permissions "/home/${NB_USER}"
 
-# Download and install Micromamba, and initialize the Conda prefix.
+# Install the Conda prefix using Micromamba from the digest-pinned official image (see top of this file).
 #   <https://github.com/mamba-org/mamba#micromamba>
 #   Similar projects using Micromamba:
 #     - Micromamba-Docker: <https://github.com/mamba-org/micromamba-docker>
 #     - repo2docker: <https://github.com/jupyterhub/repo2docker>
 # Install Python, Mamba, and jupyter_core
-# Cleanup temporary files and remove Micromamba
+# Cleanup temporary files
 # Correct permissions
 # Do all this in a single RUN command to avoid duplicating all of the
 # files across image layers when the permissions change
 COPY --chown="${NB_UID}:${NB_GID}" initial-condarc "${CONDA_DIR}/.condarc"
 WORKDIR /tmp
-RUN set -x && \
-    # https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html#linux-and-macos
-    wget --progress=dot:giga -O - \
-        "https://micro.mamba.pm/api/micromamba/$(uname)-$(uname -m)/latest" | tar -xvj bin/micromamba && \
+RUN --mount=type=bind,from=micromamba,source=/bin/micromamba,target=/usr/local/bin/micromamba \
+    set -x && \
     PYTHON_SPECIFIER="python=${PYTHON_VERSION}" && \
-    if [[ "${PYTHON_VERSION}" == "default" ]]; then PYTHON_SPECIFIER="python"; fi && \
+    if [ "${PYTHON_VERSION}" = "default" ]; then PYTHON_SPECIFIER="python"; fi && \
     # Install the packages
-    ./bin/micromamba install \
+    micromamba install \
         --root-prefix="${CONDA_DIR}" \
         --prefix="${CONDA_DIR}" \
         --yes \
         'jupyter_core' \
         'conda' \
-        'mamba' \
+        # Install mamba with the same version as the micromamba image pinned above
+        # (they are released together), so dependabot keeps the version up to date
+        "mamba==$(micromamba --version)" \
         "${PYTHON_SPECIFIER}" && \
-    rm -rf /tmp/bin/ && \
     # Pin major.minor version of python
     # https://conda.io/projects/conda/en/latest/user-guide/tasks/manage-pkgs.html#preventing-packages-from-updating-pinning
     mamba list --full-name 'python' | awk 'END{sub("[^.]*$", "*", $2); print $1 " " $2}' >> "${CONDA_DIR}/conda-meta/pinned" && \
@@ -172,11 +171,7 @@ RUN mkdir /usr/local/bin/start-notebook.d && \
 
 COPY 10activate-conda-env.sh /usr/local/bin/before-notebook.d/
 
-# macOS Rosetta virtualization creates junk directory which gets owned by root further up.
-# It'll get re-created, but as USER runner after the next directive so hopefully should not cause permission issues.
-#
-# More info: https://github.com/jupyter/docker-stacks/issues/2296
-RUN rm -rf "/home/${NB_USER}/.cache/"
+RUN rm -rf "/home/${NB_USER}/.cache/rosetta"
 
 # Switch back to jovyan to avoid accidental container runs as root
 USER ${NB_UID}
@@ -216,11 +211,7 @@ RUN apt-get update --yes && \
     run-one && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# macOS Rosetta virtualization creates junk directory which gets owned by root further up.
-# It'll get re-created, but as USER runner after the next directive so hopefully should not cause permission issues.
-#
-# More info: https://github.com/jupyter/docker-stacks/issues/2296
-RUN rm -rf "/home/${NB_USER}/.cache/"
+RUN rm -rf "/home/${NB_USER}/.cache/rosetta"
 
 USER ${NB_UID}
 
@@ -265,13 +256,9 @@ RUN fix-permissions /etc/jupyter/
 # This healtcheck works well for `lab`, `notebook`, `nbclassic`, `server`, and `retro` jupyter commands
 # https://github.com/jupyter/docker-stacks/issues/915#issuecomment-1068528799
 HEALTHCHECK --interval=3s --timeout=1s --start-period=3s --retries=3 \
-    CMD /etc/jupyter/docker_healthcheck.py || exit 1
+    CMD ["/etc/jupyter/docker_healthcheck.py"]
 
-# macOS Rosetta virtualization creates junk directory which gets owned by root further up.
-# It'll get re-created, but as USER runner after the next directive so hopefully should not cause permission issues.
-#
-# More info: https://github.com/jupyter/docker-stacks/issues/2296
-RUN rm -rf "/home/${NB_USER}/.cache/"
+RUN rm -rf "/home/${NB_USER}/.cache/rosetta"
 
 # Switch back to jovyan to avoid accidental container runs as root
 USER ${NB_UID}
@@ -322,12 +309,8 @@ RUN apt-get update --yes && \
 # Create alternative for nano -> nano-tiny
 RUN update-alternatives --install /usr/bin/nano nano /bin/nano-tiny 10
 
-# macOS Rosetta virtualization creates junk directory which gets owned by root further up.
-# It'll get re-created, but as USER runner after the next directive so hopefully should not cause permission issues.
-#
-# More info: https://github.com/jupyter/docker-stacks/issues/2296
 # hadolint ignore=DL3059
-RUN rm -rf "/home/${NB_USER}/.cache/"
+RUN rm -rf "/home/${NB_USER}/.cache/rosetta"
 
 # Switch back to jovyan to avoid accidental container runs as root
 USER ${NB_UID}
@@ -366,11 +349,7 @@ RUN apt-get update --yes && \
     ffmpeg && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# macOS Rosetta virtualization creates junk directory which gets owned by root further up.
-# It'll get re-created, but as USER runner after the next directive so hopefully should not cause permission issues.
-#
-# More info: https://github.com/jupyter/docker-stacks/issues/2296
-RUN rm -rf "/home/${NB_USER}/.cache/"
+RUN rm -rf "/home/${NB_USER}/.cache/rosetta"
 
 USER ${NB_UID}
 
@@ -414,11 +393,7 @@ RUN mamba install --yes \
 RUN MPLBACKEND=Agg python -c "import matplotlib.pyplot" && \
     fix-permissions "/home/${NB_USER}"
 
-# macOS Rosetta virtualization creates junk directory which gets owned by root further up.
-# It'll get re-created, but as USER runner after the next directive so hopefully should not cause permission issues.
-#
-# More info: https://github.com/jupyter/docker-stacks/issues/2296
-RUN rm -rf "/home/${NB_USER}/.cache/"
+RUN rm -rf "/home/${NB_USER}/.cache/rosetta"
 
 USER ${NB_UID}
 
@@ -430,67 +405,63 @@ WORKDIR "${HOME}"
 
 LABEL authors="Christoph Schranz <christoph.schranz@salzburgresearch.at>"
 
-# Install dependencies for e.g. PyTorch
+# Build dependencies, e.g. for compiling PyTorch C++/CUDA extensions
 RUN mamba install --quiet --yes \
-    pyyaml setuptools cmake cffi typing && \
+    pyyaml setuptools cmake cffi && \
     mamba clean --all -f -y && \
     fix-permissions "${CONDA_DIR}" && \
     fix-permissions "/home/${NB_USER}"
 
-# Install Tensorflow, check compatibility here:
-# https://www.tensorflow.org/install/source#gpu
-# installation via conda leads to errors in version 4.8.2
-# Install CUDA-specific nvidia libraries and update libcudnn8 before that
-# using device_lib.list_local_devices() the cudNN version is shown, adapt version to tested compat
+# Install PyTorch first: its wheels pin the exact CUDA libraries (nvidia-* packages) used in this image.
+# Pick the newest wheel index cuXYZ that provides torch, torchvision and torchaudio,
+# and match the CUDA version of the base image in custom/header.Dockerfile.
+# Check compatibility here: https://pytorch.org/get-started/locally/
 USER ${NB_UID}
-RUN pip install --upgrade pip && \
-    pip install --no-cache-dir "protobuf>=5.28.3,<6" && \
-    pip install --no-cache-dir tensorflow[and-cuda]==2.20.0 keras==3.13.0 && \
-    fix-permissions "${CONDA_DIR}" && \
-    fix-permissions "/home/${NB_USER}"
-
-# Check compatibility here:
-# https://pytorch.org/get-started/locally/
-# Installation via conda leads to errors installing cudatoolkit=11.1
-# RUN pip install --no-cache-dir torch==2.2.2 torchvision==0.17.2 torchaudio==2.2.2 \
-#  && torchviz==0.0.2 --extra-index-url https://download.pytorch.org/whl/cu121
 RUN set -ex \
+ && pip install --upgrade pip \
  && buildDeps=' \
-    torch==2.9.1 \
-    torchvision==0.24.1 \
-    torchaudio==2.9.1 \
+    torch==2.16.0 \
+    torchvision==0.29.2 \
+    torchaudio==2.11.1 \
 ' \
- && pip install --no-cache-dir $buildDeps  --index-url https://download.pytorch.org/whl/cu130\
+ && pip install --no-cache-dir $buildDeps --index-url https://download.pytorch.org/whl/cu134 \
  && fix-permissions "${CONDA_DIR}" \
  && fix-permissions "/home/${NB_USER}"
 
+# Install TensorFlow, check compatibility here: https://www.tensorflow.org/install/source#gpu
+# Since TF 2.22 there is a separate wheel 'tensorflow-cuda13' built for CUDA 13 (incl. PTX for Blackwell GPUs).
+# Its CUDA libraries are only lower-bounded, so pip keeps the versions installed by PyTorch above.
+# If the GPU tests fail, fall back to 'tensorflow[and-cuda]' (CUDA 12 libraries).
+# TF 2.22 no longer installs TensorBoard, so it is installed explicitly.
+# nvidia-cuda-nvcc provides ptxas for XLA and is pinned to the CUDA version of the base image.
+RUN set -ex \
+ && buildDeps=' \
+    tensorflow-cuda13[and-cuda]==2.22.1 \
+    keras==3.16.0 \
+    tensorboard==2.22.0 \
+    nvidia-cuda-nvcc==13.4.92 \
+' \
+ && pip install --no-cache-dir $buildDeps \
+ && fix-permissions "${CONDA_DIR}" \
+ && fix-permissions "/home/${NB_USER}"
+
+# Install nvtop to monitor the GPU tasks
 USER root
 ENV CUDA_PATH=/opt/conda/
-
-# Install nvtop to monitor the gpu tasks
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends cmake libncurses5-dev libncursesw5-dev git && \
+    apt-get install -y --no-install-recommends nvtop && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# reinstall nvcc with cuda-nvcc to install ptax
+# Install nvcc (and ptxas) with the CUDA version of the base image, see here:
+# https://anaconda.org/conda-forge/cuda-nvcc (the nvidia channel may lag behind)
 USER $NB_UID
-# These need to be two separate pip install commands, otherwise it will throw an error
-# attempting to resolve the nvidia-cuda-nvcc package at the same time as nvidia-pyindex
-RUN pip install wheel && \
-#    pip install --no-cache-dir nvidia-pyindex && \
-    pip install --no-cache-dir nvidia-cuda-nvcc && \
+RUN mamba install --quiet --yes cuda-nvcc=13.4.92 && \
+    mamba clean --all -f -y && \
     fix-permissions "${CONDA_DIR}" && \
     fix-permissions "/home/${NB_USER}"
 
-# Install cuda-nvcc with specific version, see here:
-# https://anaconda.org/nvidia/cuda-nvcc/labels
-RUN mamba install -c nvidia cuda-nvcc=12.9.86 -y && \
-    mamba clean --all -f -y && \
-    fix-permissions $CONDA_DIR && \
-    fix-permissions /home/$NB_USER
-
 USER root
-RUN ln -s $CONDA_DIR/bin/ptxas /usr/bin/ptxas
+RUN ln -sf "${CONDA_DIR}/bin/ptxas" /usr/bin/ptxas
 
 USER $NB_UID
 
@@ -507,50 +478,49 @@ RUN apt-get update \
  && apt-get -y install --no-install-recommends htop apt-utils iputils-ping graphviz libgraphviz-dev openssh-client \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
 
+# jupyterlab-git, ipywidgets, jupyter-server and dask/distributed are already installed
+# via conda by jupyter/docker-stacks (base- and scipy-notebook), so they are not pinned here.
 USER $NB_UID
 RUN set -ex \
  && buildDeps=' \
-    graphviz==0.21 \
-    pytest==9.1.1 \
- ' \
- && pip install --no-cache-dir $buildDeps \
- && fix-permissions "${CONDA_DIR}" \
- && fix-permissions "/home/${NB_USER}"
-
-# upgrade jupyter-server for compatibility
-RUN set -ex \
- && buildDeps=' \
-    distributed==2026.7.1 \
-    jupyter-server==2.20.0 \
- ' \
- && pip install --no-cache-dir $buildDeps \
- && fix-permissions "${CONDA_DIR}" \
- && fix-permissions "/home/${NB_USER}"
-
-RUN set -ex \
- && buildDeps=' \
-    # install git extension
-    jupyterlab-git==0.54.0 \
     # install plotly extension
-    plotly==6.9.0 \
-    # don't install drawio and graphical extensions, not compatible with Jupyterlab 4.X yet
-    # ipydrawio==1.3.0 \
+    plotly==7.2.0 \
+    # install interactive maps
     ipyleaflet==0.20.0 \
-    ipywidgets==8.1.8 \
     # install spell checker
     jupyterlab-spellchecker==0.9.0 \
     # install computer vision library (headless version for server applications)
-    opencv-python-headless==5.0.0.93 \
-    ' \
-    && pip install --no-cache-dir $buildDeps \
-    && fix-permissions "${CONDA_DIR}" \
-    && fix-permissions "/home/${NB_USER}"
+    opencv-python-headless==5.1.0.95 \
+    # install graphviz bindings and pytest
+    graphviz==0.21 \
+    pytest==9.2.0 \
+    # gradient boosting (xgboost with GPU support, it uses the NCCL that torch installs) and hyperparameter tuning
+    xgboost==3.5.0 \
+    lightgbm==4.7.0 \
+    optuna==5.1.0 \
+    # Hugging Face pretrained models and datasets, multi-GPU and mixed precision for PyTorch, tensor reshaping
+    transformers==5.27.1 \
+    datasets==5.2.0 \
+    accelerate==1.16.0 \
+    einops==0.8.2 \
+    # model inference with ONNX Runtime (CPU)
+    onnxruntime==1.32.0 \
+    # fast dataframes and SQL on dataframes and Parquet files
+    polars==2.2.0 \
+    duckdb==2.0.1 \
+    # natural language processing (corpora and language models are downloaded separately)
+    nltk==3.10.4 \
+    spacy==3.8.21 \
+    # geodata in pandas
+    geopandas==1.2.1 \
+    # linter and formatter for Python code and notebooks
+    ruff==0.17.8 \
+    # don't install drawio and graphical extensions, not compatible with Jupyterlab 4.X yet
+    # ipydrawio==1.3.0 \
+ ' \
+ && pip install --no-cache-dir $buildDeps \
+ && fix-permissions "${CONDA_DIR}" \
+ && fix-permissions "/home/${NB_USER}"
 
 # Switch back to jovyan to avoid accidental container runs as root
 USER $NB_UID
-
-# Set env-var JUPYTER_TOKEN as static token
-ARG JUPYTER_TOKEN
-ENV JUPYTER_TOKEN=$JUPYTER_TOKEN
-COPY jupyter_server_config_token_addendum.py /etc/jupyter/
-RUN cat /etc/jupyter/jupyter_server_config_token_addendum.py >> /etc/jupyter/jupyter_server_config.py

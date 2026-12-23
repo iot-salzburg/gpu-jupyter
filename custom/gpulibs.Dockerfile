@@ -1,65 +1,61 @@
 LABEL authors="Christoph Schranz <christoph.schranz@salzburgresearch.at>"
 
-# Install dependencies for e.g. PyTorch
+# Build dependencies, e.g. for compiling PyTorch C++/CUDA extensions
 RUN mamba install --quiet --yes \
-    pyyaml setuptools cmake cffi typing && \
+    pyyaml setuptools cmake cffi && \
     mamba clean --all -f -y && \
     fix-permissions "${CONDA_DIR}" && \
     fix-permissions "/home/${NB_USER}"
 
-# Install Tensorflow, check compatibility here:
-# https://www.tensorflow.org/install/source#gpu
-# installation via conda leads to errors in version 4.8.2
-# Install CUDA-specific nvidia libraries and update libcudnn8 before that
-# using device_lib.list_local_devices() the cudNN version is shown, adapt version to tested compat
+# Install PyTorch first: its wheels pin the exact CUDA libraries (nvidia-* packages) used in this image.
+# Pick the newest wheel index cuXYZ that provides torch, torchvision and torchaudio,
+# and match the CUDA version of the base image in custom/header.Dockerfile.
+# Check compatibility here: https://pytorch.org/get-started/locally/
 USER ${NB_UID}
-RUN pip install --upgrade pip && \
-    pip install --no-cache-dir "protobuf>=5.28.3,<6" && \
-    pip install --no-cache-dir tensorflow[and-cuda]==2.20.0 keras==3.13.0 && \
-    fix-permissions "${CONDA_DIR}" && \
-    fix-permissions "/home/${NB_USER}"
-
-# Check compatibility here:
-# https://pytorch.org/get-started/locally/
-# Installation via conda leads to errors installing cudatoolkit=11.1
-# RUN pip install --no-cache-dir torch==2.2.2 torchvision==0.17.2 torchaudio==2.2.2 \
-#  && torchviz==0.0.2 --extra-index-url https://download.pytorch.org/whl/cu121
 RUN set -ex \
+ && pip install --upgrade pip \
  && buildDeps=' \
-    torch==2.9.1 \
-    torchvision==0.24.1 \
-    torchaudio==2.9.1 \
+    torch==2.16.0 \
+    torchvision==0.29.2 \
+    torchaudio==2.11.1 \
 ' \
- && pip install --no-cache-dir $buildDeps  --index-url https://download.pytorch.org/whl/cu130\
+ && pip install --no-cache-dir $buildDeps --index-url https://download.pytorch.org/whl/cu134 \
  && fix-permissions "${CONDA_DIR}" \
  && fix-permissions "/home/${NB_USER}"
 
+# Install TensorFlow, check compatibility here: https://www.tensorflow.org/install/source#gpu
+# Since TF 2.22 there is a separate wheel 'tensorflow-cuda13' built for CUDA 13 (incl. PTX for Blackwell GPUs).
+# Its CUDA libraries are only lower-bounded, so pip keeps the versions installed by PyTorch above.
+# If the GPU tests fail, fall back to 'tensorflow[and-cuda]' (CUDA 12 libraries).
+# TF 2.22 no longer installs TensorBoard, so it is installed explicitly.
+# nvidia-cuda-nvcc provides ptxas for XLA and is pinned to the CUDA version of the base image.
+RUN set -ex \
+ && buildDeps=' \
+    tensorflow-cuda13[and-cuda]==2.22.1 \
+    keras==3.16.0 \
+    tensorboard==2.22.0 \
+    nvidia-cuda-nvcc==13.4.92 \
+' \
+ && pip install --no-cache-dir $buildDeps \
+ && fix-permissions "${CONDA_DIR}" \
+ && fix-permissions "/home/${NB_USER}"
+
+# Install nvtop to monitor the GPU tasks
 USER root
 ENV CUDA_PATH=/opt/conda/
-
-# Install nvtop to monitor the gpu tasks
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends cmake libncurses5-dev libncursesw5-dev git && \
+    apt-get install -y --no-install-recommends nvtop && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# reinstall nvcc with cuda-nvcc to install ptax
+# Install nvcc (and ptxas) with the CUDA version of the base image, see here:
+# https://anaconda.org/conda-forge/cuda-nvcc (the nvidia channel may lag behind)
 USER $NB_UID
-# These need to be two separate pip install commands, otherwise it will throw an error
-# attempting to resolve the nvidia-cuda-nvcc package at the same time as nvidia-pyindex
-RUN pip install wheel && \
-#    pip install --no-cache-dir nvidia-pyindex && \
-    pip install --no-cache-dir nvidia-cuda-nvcc && \
+RUN mamba install --quiet --yes cuda-nvcc=13.4.92 && \
+    mamba clean --all -f -y && \
     fix-permissions "${CONDA_DIR}" && \
     fix-permissions "/home/${NB_USER}"
 
-# Install cuda-nvcc with specific version, see here:
-# https://anaconda.org/nvidia/cuda-nvcc/labels
-RUN mamba install -c nvidia cuda-nvcc=12.9.86 -y && \
-    mamba clean --all -f -y && \
-    fix-permissions $CONDA_DIR && \
-    fix-permissions /home/$NB_USER
-
 USER root
-RUN ln -s $CONDA_DIR/bin/ptxas /usr/bin/ptxas
+RUN ln -sf "${CONDA_DIR}/bin/ptxas" /usr/bin/ptxas
 
 USER $NB_UID
