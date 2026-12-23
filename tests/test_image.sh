@@ -152,8 +152,10 @@ else
     pass "useful packages importable: $USEFUL_MODULES; jupyterlab-spellchecker; $(tail -n 1 <<< "$out")"
   else fail "useful packages:"; echo "$out" | tail -n 5 | indent; fi
 fi
-if dexec 'jupyter labextension list 2>&1' | grep -q '@jupyterlab/git'; then pass "jupyterlab-git extension enabled"
-else fail "jupyterlab-git extension missing"; fi
+# capture first: "cmd | grep -q" fails at random under pipefail (grep exits early, cmd gets SIGPIPE)
+ext="$(dexec 'jupyter labextension list 2>&1')"
+if grep -q '@jupyterlab/git' <<< "$ext"; then pass "jupyterlab-git extension enabled"
+else fail "jupyterlab-git extension missing:"; echo "$ext" | tail -n 15 | indent; fi
 if tb="$(dexec 'tensorboard --version' 2>/dev/null)"; then pass "tensorboard $tb"; else fail "tensorboard not installed"; fi
 
 section "Permissions"
@@ -174,7 +176,7 @@ run_check() {
   if [[ $rc == 0 ]]; then pass "$(echo "$out" | grep '^OK' | tail -n 1)"
   elif [[ $rc == 124 ]]; then fail "$script timed out after ${TF_TIMEOUT}s (see $log)"
   else fail "$script failed (see $log):"; echo "$out" | tail -n 12 | indent; fi
-  if echo "$out" | grep -qiE 'jit-compiled from PTX|not built with CUDA kernel binaries compatible|ptxas.*(error|fatal)'; then
+  if grep -qiE 'jit-compiled from PTX|not built with CUDA kernel binaries compatible|ptxas.*(error|fatal)' <<< "$out"; then
     warn "$script: PTX JIT / ptxas messages (slow first start on this GPU):"
     echo "$out" | grep -iE 'jit-compiled from PTX|not built with CUDA kernel|ptxas' | head -n 3 | indent
   fi
