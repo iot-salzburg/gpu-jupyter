@@ -249,7 +249,7 @@ Here, a UUID is used as a token, but any string works:
 ```bash
 export JUPYTER_TOKEN=$(uuidgen)
 echo $JUPYTER_TOKEN
-docker run --gpus all -d -it -p 0.0.0.0:8848:8888 -v "$(pwd)/data:/home/jovyan/work" -e GRANT_SUDO=yes -e JUPYTER_ENABLE_LAB=yes -e NB_UID="$(id -u)" -e NB_GID="$(id -g)" -e JUPYTER_TOKEN=${JUPYTER_TOKEN} --user root --restart unless-stopped --name gpu-jupyter_1 cschranz/gpu-jupyter:v1.12_cuda-13.4_ubuntu-26.04_python-only
+docker run --gpus all -d -it -p 8848:8888 -v "$(pwd)/data:/home/jovyan/work" -e GRANT_SUDO=yes -e JUPYTER_ENABLE_LAB=yes -e NB_UID="$(id -u)" -e NB_GID="$(id -g)" -e JUPYTER_TOKEN=${JUPYTER_TOKEN} --user root --restart unless-stopped --name gpu-jupyter_1 cschranz/gpu-jupyter:v1.12_cuda-13.4_ubuntu-26.04_python-only
 ```
 
 Then log in at [http://localhost:8848](http://localhost:8848) with this token.
@@ -259,10 +259,10 @@ You can also keep the token in a file `token.env`, the same file that [Docker Co
 Create it with `echo "JUPYTER_TOKEN=$(uuidgen)" > token.env` and replace `-e JUPYTER_TOKEN=${JUPYTER_TOKEN}` in the command above with `--env-file token.env`.
 
 
-### Deploy with Docker Compose or Podman Compose
+### Deploy with Docker Compose
 
-**Compose features a convenient way for container management** through the text-based specification of container parameters and advanced resource constraints.
-To run **GPU-Jupyter** with Docker Compose or Podman Compose, you can use the `docker-compose.yml` as a basis for your setup.
+**Docker Compose features a convenient way for container management** through the text-based specification of Docker parameters and advanced resource constraints.
+To run **GPU-Jupyter** with Docker Compose, you can use the `docker-compose.yml` as a basis for your setup.
 It builds the image from `.build/` (see [Build Your Image](#build-your-image)). To use a pre-built image instead,
 replace `build: .build` with e.g. `image: cschranz/gpu-jupyter:v1.12_cuda-13.4_ubuntu-26.04_python-only`.
 
@@ -272,20 +272,6 @@ docker compose ps  # check status
 docker compose logs -f  # view the logs
 docker compose down  # stop the container
 ```
-
-Podman users can run the same file with a Compose provider:
-
-```bash
-podman compose up -d
-podman compose ps
-podman compose logs -f
-podman compose down
-```
-
-The published Jupyter port is written as `0.0.0.0:8848:8888` deliberately. Podman can be configured with
-`default_host_ips = ["127.0.0.1"]`, which makes the short `8848:8888` form reachable only from the host.
-The explicit host address overrides that setting and allows clients to use `http://<host-ip>:8848`.
-If the host itself cannot reach the port, check the host firewall and the output of `podman port gpu-jupyter`.
 
 The `docker-compose.yml` reads `JUPYTER_TOKEN` from an optional file `token.env` in the same directory, so that the token is not stored in the compose file.
 `token.env` is listed in `.gitignore`, so it is not committed by accident.
@@ -487,6 +473,19 @@ A new build can last some time and may consume a lot of data traffic. Note, that
     in the [CUDA Toolkit release notes](https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html): GeForce GPUs need a driver of branch R615 or newer
     for `cuda-13.4` images (data center and professional GPUs may also start them on older long-term support branches).
     Update the driver (see the [installation guide](https://github.com/iot-salzburg/gpu-jupyter/blob/master/extra/README-installations.md)) or use an image with an older CUDA version.
+
+- **Can't reach Jupyter from another device when using Podman.**
+    On the host, run `podman port gpu-jupyter 8888/tcp` (substitute your container name).
+    For a mapping such as `0.0.0.0:8848` or `127.0.0.1:8848`, try `curl -I http://127.0.0.1:8848/`.
+    For a specific LAN address, test that address instead. Use HTTPS if configured.
+    If there is no HTTP response, check the mapping and Jupyter startup logs.
+    If the host gets a response but a second device cannot reach the host's LAN address on TCP 8848, check the binding, routing and firewall rules.
+
+    A loopback-only mapping limits access to the host. Keep it for local use or use an SSH tunnel for remote access.
+    If you need direct LAN access, keep token or password authentication enabled and use HTTPS.
+    When creating the container, [publish the port](https://docs.podman.io/en/stable/markdown/podman-run.1.html#publish-p-hostip-hostport-containerport-protocol)
+    only on the host's trusted LAN address, e.g. `-p 192.168.1.10:8848:8888` (replace the example IP).
+    Restrict access to trusted clients and never expose Jupyter to the public internet.
 
 - **Can't save a file within the GPU-Jupyter Container.**
     This issue originates from non-privileged file ownership of a mounted volume.
