@@ -15,7 +15,9 @@ services:
         #   cpus: "15.0"
         #   memory: 48g
     ports:
-      - 8848:8888
+      # Bind on every host interface so rootless Podman setups whose
+      # default_host_ips is localhost-only remain reachable from the LAN.
+      - "0.0.0.0:8848:8888"
     volumes:
       - ./data:/home/jovyan/work
     environment:

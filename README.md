@@ -249,7 +249,7 @@ Here, a UUID is used as a token, but any string works:
 ```bash
 export JUPYTER_TOKEN=$(uuidgen)
 echo $JUPYTER_TOKEN
-docker run --gpus all -d -it -p 8848:8888 -v "$(pwd)/data:/home/jovyan/work" -e GRANT_SUDO=yes -e JUPYTER_ENABLE_LAB=yes -e NB_UID="$(id -u)" -e NB_GID="$(id -g)" -e JUPYTER_TOKEN=${JUPYTER_TOKEN} --user root --restart unless-stopped --name gpu-jupyter_1 cschranz/gpu-jupyter:v1.12_cuda-13.4_ubuntu-26.04_python-only
+docker run --gpus all -d -it -p 0.0.0.0:8848:8888 -v "$(pwd)/data:/home/jovyan/work" -e GRANT_SUDO=yes -e JUPYTER_ENABLE_LAB=yes -e NB_UID="$(id -u)" -e NB_GID="$(id -g)" -e JUPYTER_TOKEN=${JUPYTER_TOKEN} --user root --restart unless-stopped --name gpu-jupyter_1 cschranz/gpu-jupyter:v1.12_cuda-13.4_ubuntu-26.04_python-only
 ```
 
 Then log in at [http://localhost:8848](http://localhost:8848) with this token.
@@ -259,10 +259,10 @@ You can also keep the token in a file `token.env`, the same file that [Docker Co
 Create it with `echo "JUPYTER_TOKEN=$(uuidgen)" > token.env` and replace `-e JUPYTER_TOKEN=${JUPYTER_TOKEN}` in the command above with `--env-file token.env`.
 
 
-### Deploy with Docker Compose
+### Deploy with Docker Compose or Podman Compose
 
-**Docker Compose features a convenient way for container management** through the text-based specification of Docker parameters and advanced resource constraints.
-To run **GPU-Jupyter** with Docker Compose, you can use the `docker-compose.yml` as a basis for your setup.
+**Compose features a convenient way for container management** through the text-based specification of container parameters and advanced resource constraints.
+To run **GPU-Jupyter** with Docker Compose or Podman Compose, you can use the `docker-compose.yml` as a basis for your setup.
 It builds the image from `.build/` (see [Build Your Image](#build-your-image)). To use a pre-built image instead,
 replace `build: .build` with e.g. `image: cschranz/gpu-jupyter:v1.12_cuda-13.4_ubuntu-26.04_python-only`.
 
@@ -272,6 +272,20 @@ docker compose ps  # check status
 docker compose logs -f  # view the logs
 docker compose down  # stop the container
 ```
+
+Podman users can run the same file with a Compose provider:
+
+```bash
+podman compose up -d
+podman compose ps
+podman compose logs -f
+podman compose down
+```
+
+The published Jupyter port is written as `0.0.0.0:8848:8888` deliberately. Podman can be configured with
+`default_host_ips = ["127.0.0.1"]`, which makes the short `8848:8888` form reachable only from the host.
+The explicit host address overrides that setting and allows clients to use `http://<host-ip>:8848`.
+If the host itself cannot reach the port, check the host firewall and the output of `podman port gpu-jupyter`.
 
 The `docker-compose.yml` reads `JUPYTER_TOKEN` from an optional file `token.env` in the same directory, so that the token is not stored in the compose file.
 `token.env` is listed in `.gitignore`, so it is not committed by accident.

@@ -23,6 +23,9 @@ jobs:
     - name: Static checks
       run: tests/static_checks.sh
 
+    - name: Network configuration tests
+      run: tests/test_network_config.sh
+
     - name: Generator tests (leaves the python-only Dockerfile)
       run: tests/test_generate.sh
 
