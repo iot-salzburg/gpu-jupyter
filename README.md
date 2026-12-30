@@ -128,7 +128,14 @@ Please find an example of how to **use GPU-Jupyter to make your deep learning re
     we recommend checking out this [Jupyter Tutorial](https://www.youtube.com/watch?v=A5YyoCKxEOU).
 
 
+### Video Tutorials
 
+| 1. Setup | 2. VS Code | 3. Reproducible Research |
+|:---:|:---:|:---:|
+| [<img src="https://img.youtube.com/vi/N4Gmf4WeAu8/maxresdefault.jpg" alt="Video: GPU-ready JupyterLab in one Docker command" width="260"/>](https://www.youtube.com/watch?v=N4Gmf4WeAu8) | [<img src="https://img.youtube.com/vi/7x_j5AJeEOA/maxresdefault.jpg" alt="Video: Connect VS Code to a remote GPU via SSH and Docker" width="260"/>](https://www.youtube.com/watch?v=7x_j5AJeEOA) | [<img src="https://img.youtube.com/vi/pc_RVrQQeVs/maxresdefault.jpg" alt="Video: Reproducible deep learning in one Docker command" width="260"/>](https://www.youtube.com/watch?v=pc_RVrQQeVs) |
+| Start JupyterLab with PyTorch and TensorFlow on your GPU ([article](https://cschranz.medium.com/set-up-your-own-gpu-based-jupyterlab-e0d45fcacf43)) | Edit in VS Code on your laptop, run on a remote GPU server ([article](https://cschranz.medium.com/connect-vs-code-to-your-remote-gpu-jupyter-instance-58b86a195d9e)) | Rerun a published experiment, then publish your own ([article](https://cschranz.medium.com/dockerized-gpu-jupyter-for-reproducible-research-for-ml-and-ai-a596362b164e)) |
+
+Watch the whole series in the [GPU-Jupyter playlist](https://www.youtube.com/playlist?list=PLKLJ0YhS-xFU).
 
 ## Configuration
 
