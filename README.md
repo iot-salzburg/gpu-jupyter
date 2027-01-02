@@ -481,6 +481,19 @@ A new build can last some time and may consume a lot of data traffic. Note, that
     for `cuda-13.4` images (data center and professional GPUs may also start them on older long-term support branches).
     Update the driver (see the [installation guide](https://github.com/iot-salzburg/gpu-jupyter/blob/master/extra/README-installations.md)) or use an image with an older CUDA version.
 
+- **Can't reach Jupyter from another device when using Podman.**
+    On the host, run `podman port gpu-jupyter 8888/tcp` (substitute your container name).
+    For a mapping such as `0.0.0.0:8848` or `127.0.0.1:8848`, try `curl -I http://127.0.0.1:8848/`.
+    For a specific LAN address, test that address instead. Use HTTPS if configured.
+    If there is no HTTP response, check the mapping and Jupyter startup logs.
+    If the host gets a response but a second device cannot reach the host's LAN address on TCP 8848, check the binding, routing and firewall rules.
+
+    A loopback-only mapping limits access to the host. Keep it for local use or use an SSH tunnel for remote access.
+    If you need direct LAN access, keep token or password authentication enabled and use HTTPS.
+    When creating the container, [publish the port](https://docs.podman.io/en/stable/markdown/podman-run.1.html#publish-p-hostip-hostport-containerport-protocol)
+    only on the host's trusted LAN address, e.g. `-p 192.168.1.10:8848:8888` (replace the example IP).
+    Restrict access to trusted clients and never expose Jupyter to the public internet.
+
 - **Can't save a file within the GPU-Jupyter Container.**
     This issue originates from non-privileged file ownership of a mounted volume.
     Run `sudo chown -R [USER]:[GROUP] /path/to/project/data/`.
