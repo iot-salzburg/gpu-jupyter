@@ -543,7 +543,9 @@ A new build can last some time and may consume a lot of data traffic. Note, that
     General information on submodules can be found in
     [this tutorial](https://www.vogella.com/tutorials/GitSubmodules/article.html).
 
-
+- **Jupyter can't be reached from other devices when using Podman.**
+    Rootless Podman doesn't open published ports in the firewall of the host.
+    Open port `8848` there (only in a trusted network), or use an SSH tunnel: `ssh -L 8848:localhost:8848 user@your-server`.
 
 ### Contribution
 
